@@ -277,3 +277,8 @@ body.danger .ring-num { color: var(--coral-d); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .confetti { display: none; }
 }
+
+/* monetization: optional remove-ads / support buttons on the home screen */
+.support { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+.support .btn.small { display: inline-block; text-decoration: none; line-height: 1.3; font-size: 15px; padding: 8px 14px; min-height: 0; }
+body.ad-free .ad-slot { display: none; }

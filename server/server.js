@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createRooms } from '../shared/rooms.js';
+import { createBilling } from './billing.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = {
@@ -41,14 +42,36 @@ function load(file) {
 
 const readJson = (p) => JSON.parse(readFileSync(path.join(root, p), 'utf8'));
 
-export function start(port = Number(process.env.PORT) || 3000) {
+export function start(port = Number(process.env.PORT) || 3000, billing = createBilling()) {
   const dicts = {
     ko: new Set(readJson('public/data/dict-ko.json')),
     en: new Set(readJson('public/data/dict-en.json')),
   };
   const rooms = createRooms({ dicts, categories: readJson('data/categories.json'), now: Date.now, rand: Math.random });
 
+  const hits = new Map(); // ip -> [window start, count]: a purchase check is rare, so a tight cap is fine
+  const limited = (ip) => {
+    const t = Date.now();
+    const h = hits.get(ip);
+    if (!h || t - h[0] > 60_000) { hits.set(ip, [t, 1]); return false; }
+    return ++h[1] > 10;
+  };
+  const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+
   const server = http.createServer((req, res) => {
+    if (req.url === '/api/billing') return json(res, 200, { enabled: billing.enabled, sku: billing.sku });
+    if (req.url === '/api/verify-purchase') {
+      if (req.method !== 'POST') return json(res, 405, { ok: false });
+      if (limited(req.socket.remoteAddress)) return json(res, 429, { ok: false, reason: 'rate_limited' });
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
+      req.on('end', async () => {
+        let msg;
+        try { msg = JSON.parse(body); } catch { return json(res, 400, { ok: false, reason: 'bad_json' }); }
+        json(res, 200, await billing.verifyAdFree(msg?.token, msg?.sku));
+      });
+      return;
+    }
     const file = resolveFile(req.url);
     if (!file) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
     const { raw, gz } = load(file);
@@ -91,5 +114,8 @@ export function start(port = Number(process.env.PORT) || 3000) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // One bad request must never take every room down with it.
+  process.on('uncaughtException', (e) => console.error('uncaught', e));
+  process.on('unhandledRejection', (e) => console.error('unhandled', e));
   start().then((s) => console.log(`http://localhost:${s.address().port}`));
 }

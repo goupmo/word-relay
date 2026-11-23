@@ -4,6 +4,7 @@ import { connect } from './net.js';
 import { createLocal } from './local.js';
 import { config } from './config.js';
 import { mountAds } from './ads.js';
+import { initBilling, buyAdFree, donateUrl } from './monetize.js';
 import { KO_LETTERS, EN_LETTERS, normalizeWord, initialOf } from '../shared/chars.js';
 
 const $ = (id) => document.getElementById(id);
@@ -788,3 +789,18 @@ applyI18n();
 const roomParam = new URLSearchParams(location.search).get('room');
 if (roomParam) openSetup('join', roomParam.toUpperCase().slice(0, 5)); else show('home');
 requestAnimationFrame(frame);
+
+// Monetization extras on the home screen: each appears only when it is actually set up.
+function showSupport(price) {
+  const buy = $('btn-adfree');
+  const don = $('btn-donate');
+  if (price) { buy.textContent = t('adfree', price); buy.hidden = false; }
+  if (donateUrl()) { don.href = donateUrl(); don.hidden = false; }
+  $('support').hidden = buy.hidden && don.hidden;
+}
+$('btn-adfree').addEventListener('click', async () => {
+  if (await buyAdFree()) { toast(t('adfreeDone')); $('support').hidden = !donateUrl(); $('btn-adfree').hidden = true; document.querySelectorAll('[data-ad]').forEach((e) => { e.replaceChildren(); }); }
+  else toast(t('adfreeFail'), true);
+});
+showSupport(null);
+initBilling().then((b) => showSupport(b?.price ?? null));
