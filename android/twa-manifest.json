@@ -18,7 +18,7 @@
   "maskableIconUrl": "https://word-relay.onrender.com/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": { "path": "./upload.p12", "alias": "upload" },
-  "appVersionName": "1.0.0",
+  "appVersionName": "1.0.1",
   "appVersionCode": "__VERSION_CODE__",
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",

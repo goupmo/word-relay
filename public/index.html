@@ -19,7 +19,6 @@
   <header class="top">
     <button id="btn-brand" class="brand" type="button"><img src="/icon.svg" alt="" width="40" height="40"><span data-i18n="title"></span></button>
     <div class="top-right">
-      <button id="btn-install" class="chip" type="button" data-i18n="install" hidden></button>
       <button id="btn-lang" class="chip" type="button"></button>
       <button id="btn-mute" class="chip" type="button"></button>
     </div>
@@ -103,6 +102,7 @@
       </div>
       <!-- The last three words, newest on the right: what the others just played and what you typed. -->
       <div class="bubble-row">
+        <span class="feed-count" id="feed-count"></span>
         <div class="feed" id="feed" aria-live="polite"></div>
         <button id="btn-object" class="btn tiny danger" type="button" data-i18n="objectBtn" hidden></button>
       </div>
@@ -166,7 +166,7 @@
     <div class="skel" id="conn-skel" aria-hidden="true"><i></i><i></i><i></i></div>
     <h3 id="conn-title"></h3>
     <p class="note" id="conn-sub"></p>
-    <div class="row"><button id="conn-btn" class="btn" type="button"></button></div>
+    <div class="row"><button id="conn-btn" class="btn" type="button"></button><button id="conn-again" class="btn primary" type="button" hidden></button></div>
   </div>
 </div>
 <script type="module" src="/app.js"></script>

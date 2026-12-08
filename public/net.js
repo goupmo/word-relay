@@ -3,6 +3,7 @@
 // Before it was ever open (a sleeping free-tier server can take a while to wake) the connection is retried;
 // onStatus reports 'connecting' | 'retry' (with the attempt number) | 'open' | 'failed'.
 const MAX_TRIES = 4;
+const OPEN_TIMEOUT = 15000; // a hanging attempt is dropped and retried, so the screen never waits forever
 
 export function connect(onMessage, onClose, onStatus = () => {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
@@ -12,13 +13,17 @@ export function connect(onMessage, onClose, onStatus = () => {}) {
   let opened = false;
   let tries = 0;
   let retryTimer = null;
+  let openTimer = null;
 
   function open() {
     onStatus(tries ? 'retry' : 'connecting', tries);
     ws = new WebSocket(url);
-    ws.onopen = () => { opened = true; onStatus('open'); queue.splice(0).forEach((m) => ws.send(m)); };
+    const sock = ws;
+    openTimer = setTimeout(() => { if (sock.readyState === WebSocket.CONNECTING) sock.close(); }, OPEN_TIMEOUT);
+    ws.onopen = () => { clearTimeout(openTimer); opened = true; onStatus('open'); queue.splice(0).forEach((m) => ws.send(m)); };
     ws.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch { /* ignore bad frame */ } };
     ws.onclose = () => {
+      clearTimeout(openTimer);
       if (closedByUs) return;
       if (opened) return onClose();
       if (tries >= MAX_TRIES) return onStatus('failed');
@@ -33,6 +38,6 @@ export function connect(onMessage, onClose, onStatus = () => {}) {
       const s = JSON.stringify(msg);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send(s); else queue.push(s);
     },
-    close() { closedByUs = true; clearTimeout(retryTimer); ws?.close(); },
+    close() { closedByUs = true; clearTimeout(retryTimer); clearTimeout(openTimer); ws?.close(); },
   };
 }

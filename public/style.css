@@ -18,7 +18,6 @@ body {
 }
 /* Safe areas: notches, status bar and gesture bar when the game runs full screen as an app. */
 #app { max-width: 600px; margin: 0 auto; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
-body.standalone #btn-install { display: none !important; }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 4px solid var(--grape); outline-offset: 3px; }
@@ -36,7 +35,6 @@ button, input, select { font: inherit; color: inherit; }
 }
 .chip { background: var(--paper); border: var(--bd); border-radius: 999px; padding: 4px 14px; cursor: pointer; font: 15px var(--display); min-height: 42px; box-shadow: 0 3px 0 var(--ink); }
 .chip:active { transform: translateY(3px); box-shadow: none; }
-#btn-install { background: var(--mint); }
 
 .screen { display: block; padding-bottom: 24px; }
 .hero-title { font-size: clamp(42px, 13vw, 68px); line-height: 1.02; margin: 14px 0 10px; color: var(--ink); text-shadow: 3px 3px 0 #fff, 5px 5px 0 var(--sun); }
@@ -119,14 +117,14 @@ button, input, select { font: inherit; color: inherit; }
 .cat-name { display: inline-block; font-size: clamp(28px, 9vw, 44px); line-height: 1.15; margin: 0; padding: 2px 24px 5px; background: var(--paper); border: var(--bd); border-radius: 22px; box-shadow: var(--pop); transform: rotate(-1.5deg); color: var(--ink); }
 .bubble-row { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 54px; padding-top: 6px; }
 /* Word feed: the last three words, newest on the right. Colour = who played it. */
-.feed { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 0; overflow: hidden; padding: 0 2px 4px; }
+.feed { display: flex; justify-content: safe center; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 4px 6px; }
+.feed-count { flex: none; max-width: 4.5em; font: 13px var(--body); text-align: center; opacity: .75; }
 .fi { flex: none; display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; background: var(--c, var(--paper)); border: 3px solid var(--ink); border-radius: 16px; padding: 1px 12px 3px; font: 20px var(--display); box-shadow: 0 3px 0 var(--ink); opacity: .78; transform: scale(.92); }
 .fi small { font: 11px var(--body); color: var(--ink); opacity: .75; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fi.new { opacity: 1; transform: none; animation: slidein .32s cubic-bezier(.3, 1.6, .5, 1); }
 .fi.mine { border-color: var(--grape-d); box-shadow: 0 3px 0 var(--grape-d); }
 .fi.void { background: #dfe3f2; text-decoration: line-through; opacity: .6; }
 @keyframes slidein { from { transform: translateX(26px) scale(.8); opacity: 0; } }
-@media (max-width: 400px) { .fi:nth-last-child(n+3) { display: none; } }
 
 /* The dial fills all the height that is left. Letters sit on an ellipse around the timer: --k is the letter size,
    --a each letter's angle. Size units (cqw/cqh) are relative to .dial, so the ring follows the space it is given. */
@@ -252,7 +250,6 @@ body.danger .ring-num { color: var(--coral-d); }
 .compact .bubble-row { min-height: 44px; padding-top: 2px; }
 .compact .fi { font-size: 17px; padding: 0 10px 2px; }
 .compact .fi small { display: none; }
-.kb-open .fi:nth-last-child(n+3) { display: none; }
 .compact .hint { margin: 0 4px 4px; min-height: 1.2em; }
 .compact .entry { padding: 6px; border-radius: 18px; }
 .compact .entry input { min-height: 46px; font-size: 20px; }
@@ -265,7 +262,6 @@ body.danger .ring-num { color: var(--coral-d); }
 .tiny .cat-name { font-size: 22px; padding: 0 14px 2px; }
 .tiny .bubble-row { min-height: 34px; padding-top: 0; }
 .tiny .fi { font-size: 15px; }
-.tiny .fi:nth-last-child(n+2) { display: none; }
 .tiny .hint { min-height: 0; margin: 0 4px 2px; }
 .tiny .cands { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-height: 48px; }
 .tiny.mic-on .cands { min-height: 44px; }

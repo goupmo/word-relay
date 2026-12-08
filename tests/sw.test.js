@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { start } from '../server/server.js';
 
 // Runs public/sw.js against fake service-worker globals and returns its handlers.
-function loadWorker({ online = true, cached = {} } = {}) {
+function loadWorker({ online = true, cached = {}, hang = false } = {}) {
   const handlers = {};
   const precached = [];
   const cache = { addAll: async (list) => precached.push(...list), put: async () => {}, keys: async () => [] };
@@ -18,7 +18,8 @@ function loadWorker({ online = true, cached = {} } = {}) {
     self: { addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting: async () => {}, clients: { claim: async () => {} } },
     caches,
     location: new URL('http://game.test/'),
-    fetch: async () => { if (!online) throw new Error('offline'); return { ok: true, clone() { return this; } }; },
+    setTimeout: (fn) => setTimeout(fn, 0), // the 4 s wait is shortened to nothing in tests
+    fetch: async () => { if (hang) return new Promise(() => {}); if (!online) throw new Error('offline'); return { ok: true, clone() { return this; } }; },
     Response: { error: () => 'ERROR' },
     URL,
   };
@@ -55,6 +56,11 @@ test('offline: falls back to the cached copy, and to the home page for navigatio
   assert.equal(await ask(handlers, request('/app.js')), 'CACHED-JS');
   assert.equal(await ask(handlers, request('/some/page', { mode: 'navigate' })), 'CACHED-HOME');
   assert.equal(await ask(handlers, request('/unknown.png')), 'ERROR');
+});
+
+test('sleeping server: the saved copy is shown instead of waiting', async () => {
+  const { handlers } = loadWorker({ hang: true, cached: { '/': 'CACHED-HOME' } });
+  assert.equal(await ask(handlers, request('/', { mode: 'navigate' })), 'CACHED-HOME');
 });
 
 test('cross-origin requests and non-GET requests are left to the browser', () => {

@@ -26,11 +26,6 @@ const st = {
   roundWords: [], allWords: [], combo: 0, bestCombo: 0, voteWord: null, connKind: null,
 };
 
-// Installed PWA / Trusted Web Activity / WebView: no browser chrome, so the "install app" chip is pointless there.
-const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: fullscreen)').matches ||
-  window.navigator.standalone === true || document.referrer.startsWith('android-app://');
-if (standalone) document.body.classList.add('standalone');
-
 /* ---------- small helpers ---------- */
 function shake(el) {
   if (!el) return;
@@ -62,7 +57,13 @@ function toast(msg, bad = false) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 const nameOf = (id) => st.names[id] ?? '?';
+let popping = false; // true while we ourselves are stepping back to the home entry
+function syncHistory(screen) {
+  if (screen !== 'home' && !history.state?.wr) history.pushState({ wr: 1 }, '');
+  else if (screen === 'home' && history.state?.wr && !popping) { popping = true; history.back(); }
+}
 function show(screen) {
+  syncHistory(screen);
   document.querySelectorAll('[data-screen]').forEach((el) => { el.hidden = el.id !== `s-${screen}`; });
   document.body.classList.toggle('in-game', screen === 'game'); // the game screen is sized to fit the viewport exactly
   window.scrollTo(0, 0);
@@ -184,16 +185,23 @@ function renderGame(v) {
   renderBetween(v);
 }
 
-// The last three words of the round: colour = who played it, a crossed-out word was voided by a challenge.
+// Every word of the round, oldest first: colour = who played it, a crossed-out word was voided by a challenge.
+// The row scrolls sideways and jumps to the newest word only when the list changes, so scrolling back stays put.
+let feedKey = '';
 function renderFeed(v, you) {
   const idx = (id) => Math.max(0, v.players.findIndex((p) => p.id === id));
-  const last = st.roundWords.slice(-3);
-  $('feed').innerHTML = last.map((w, i) => {
+  const words = st.roundWords;
+  const key = `${getLang()}|${you}|${words.map((w) => `${w.word}${w.voided ? 'x' : ''}`).join(',')}`;
+  $('feed-count').textContent = words.length ? t('usedCount', words.filter((w) => !w.voided).length) : '';
+  if (key === feedKey) return;
+  feedKey = key;
+  $('feed').innerHTML = words.map((w, i) => {
     const mine = w.playerId === you && st.mode !== 'hotseat';
-    const newest = i === last.length - 1;
+    const newest = i === words.length - 1;
     return `<span class="fi${newest ? ' new' : ''}${mine ? ' mine' : ''}${w.voided ? ' void' : ''}" style="--c:${COLORS[idx(w.playerId) % COLORS.length]}">` +
       `${w.unverified && !w.voided ? '⚠ ' : ''}${esc(w.word)}<small>${mine ? t('you') : esc(nameOf(w.playerId))}</small></span>`;
   }).join('');
+  requestAnimationFrame(() => { $('feed').scrollLeft = $('feed').scrollWidth; });
 }
 
 function renderVote(v, me) {
@@ -334,7 +342,7 @@ function onMessage(msg) {
   if (msg.t === 'joined') {
     st.you = msg.you; st.code = msg.code; st.seenSeq = 0; st.prevPhase = null; st.names = {};
     resetStats();
-    if (location.search) history.replaceState(null, '', '/');
+    if (location.search) history.replaceState(history.state, '', '/');
   } else if (msg.t === 'error') {
     const text = t(`err_${msg.reason}`);
     if (currentScreen() === 'setup') { $('setup-msg').textContent = text; shake($('setup-msg')); } else toast(text, true);
@@ -356,9 +364,11 @@ function showConn(kind, n = 0) {
     st.connKind = kind;
     const wait = kind === 'connecting' || kind === 'retry';
     $('conn-skel').hidden = !wait;
-    $('conn-title').textContent = t({ connecting: 'connConnecting', retry: 'connRetry', lost: 'connLost', offline: 'connOffline' }[kind], n);
-    $('conn-sub').textContent = t({ connecting: 'connWake', retry: 'connRetrySub', lost: 'connLostSub', offline: 'connOfflineSub' }[kind]);
+    $('conn-title').textContent = t({ connecting: 'connConnecting', retry: 'connRetry', lost: 'connLost', offline: 'connOffline', failed: 'connFailTitle' }[kind], n);
+    $('conn-sub').textContent = t({ connecting: 'connWake', retry: 'connRetrySub', lost: 'connLostSub', offline: 'connOfflineSub', failed: 'connFail' }[kind]);
     $('conn-btn').textContent = t(wait ? 'cancel' : 'home');
+    $('conn-again').textContent = t('connAgain');
+    $('conn-again').hidden = kind !== 'failed';
     $('conn').hidden = false;
   };
   if (kind === 'connecting') connTimer = setTimeout(apply, 500); // quick connections never flash the overlay
@@ -369,16 +379,17 @@ function onConnStatus(s, n) {
   if (s === 'open') hideConn();
   else if (s === 'connecting' || s === 'retry') showConn(s, n);
   else if (s === 'failed') {
-    hideConn();
     endSession2();
     st.mode = null;
-    if (currentScreen() === 'setup') { $('setup-msg').textContent = t('connFail'); shake($('setup-msg')); } else toast(t('connFail'), true);
+    showConn('failed');
   }
 }
+$('conn-again').addEventListener('click', () => { hideConn(); $('setup-form').requestSubmit(); });
 $('conn-btn').addEventListener('click', () => {
   const kind = st.connKind;
   hideConn();
   if (kind === 'lost' || kind === 'offline') endSession();
+  else if (kind === 'failed') show('home');
   else { endSession2(); st.mode = null; } // cancelled while connecting: back to the form
 });
 window.addEventListener('offline', () => { if (st.mode === 'online' && st.transport) showConn('offline'); });
@@ -398,14 +409,26 @@ function leaveRoom() {
   endSession();
 }
 
+// A request to a sleeping server can hang: give up after 45 s so the start button comes back.
+async function fetchJson(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`${url} ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function loadLocalData(lang) {
   if (!st.localData) {
-    const categories = await (await fetch('/data/categories.json')).json();
+    const categories = await fetchJson('/data/categories.json');
     st.localData = { categories, dicts: { ko: { has: () => false }, en: { has: () => false } } };
   }
   if (!st.localData.loaded?.[lang]) {
     // Bump DICT_VERSION whenever the word lists change: the files are cached for a day.
-    const words = await (await fetch(`/data/dict-${lang}.json?v=${DICT_VERSION}`)).json();
+    const words = await fetchJson(`/data/dict-${lang}.json?v=${DICT_VERSION}`);
     st.localData.dicts[lang] = new Set(words);
     (st.localData.loaded ??= {})[lang] = true;
   }
@@ -469,6 +492,7 @@ $('setup-form').addEventListener('submit', async (e) => {
     if (new Set(lower).size < names.length || (ai && lower.includes('ai'))) { $('setup-msg').textContent = t('dupNames'); return; }
     $('setup-go').disabled = true;
     $('setup-msg').textContent = t('loading');
+    const slow = setTimeout(() => { $('setup-msg').textContent = t('connWake'); }, 4000);
     try {
       const data = await loadLocalData(lang);
       st.mode = hot ? 'hotseat' : 'single';
@@ -476,8 +500,9 @@ $('setup-form').addEventListener('submit', async (e) => {
       st.transport.send({ t: 'create', ...opts, maxPlayers: names.length + (ai ? 1 : 0) });
       $('setup-msg').textContent = '';
     } catch {
-      $('setup-msg').textContent = t('err_invalid');
+      $('setup-msg').textContent = t('dictFail');
     } finally {
+      clearTimeout(slow);
       $('setup-go').disabled = false;
     }
     return;
@@ -738,6 +763,21 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+/* ---------- Android back button ---------- */
+// Setup -> home. Lobby or a running game -> press twice to leave. On home the system closes the app.
+let backAt = 0;
+window.addEventListener('popstate', () => {
+  const screen = currentScreen();
+  if (popping) { popping = false; if (screen !== 'home') history.pushState({ wr: 1 }, ''); return; }
+  if (screen === 'home') return;
+  if (!$('conn').hidden) { $('conn-btn').click(); if (currentScreen() !== 'home') history.pushState({ wr: 1 }, ''); return; }
+  if (screen === 'setup') { show('home'); return; }
+  if (st.view?.phase === 'done' || Date.now() - backAt < 2500) { backAt = 0; leaveRoom(); return; }
+  backAt = Date.now();
+  history.pushState({ wr: 1 }, '');
+  toast(t('backAgain'));
+});
+
 /* ---------- boot ---------- */
 $('go-single').addEventListener('click', () => { unlock(); openSetup('single'); });
 $('go-hotseat').addEventListener('click', () => { unlock(); openSetup('hotseat'); });
@@ -771,17 +811,8 @@ vv?.addEventListener('scroll', fitViewport);
 window.addEventListener('resize', fitViewport);
 fitViewport();
 
-/* ---------- install as an app (Chrome) ---------- */
-let installEvent = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; $('btn-install').hidden = standalone; });
-window.addEventListener('appinstalled', () => { installEvent = null; $('btn-install').hidden = true; });
-$('btn-install').addEventListener('click', async () => {
-  if (!installEvent) return;
-  installEvent.prompt();
-  await installEvent.userChoice;
-  installEvent = null;
-  $('btn-install').hidden = true;
-});
+/* ---------- service worker ---------- */
+window.addEventListener('beforeinstallprompt', (e) => e.preventDefault()); // no "install the app" banner anywhere
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); // the game works without it
 
 setLang(getLang());
