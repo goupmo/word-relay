@@ -105,7 +105,7 @@ const S = {
     adfree: (p) => `Remove ads ${p}`, adfreeDone: 'Ads removed. Thank you!', adfreeFail: 'The purchase did not go through', donate: 'Support the developer',
     footAbout: 'About', footPrivacy: 'Privacy policy',
     nickEmpty: 'Enter a nickname (1–12 characters)',
-    nicks: ['WordKing', 'LetterHero', 'QuizFox', 'WordWiz', 'TileMaster'],
+    nicks: ['WordKing', 'ABCHero', 'QuizFox', 'WordWiz', 'TileAce'],
     statWords: (n) => `${n} words played`, statCombo: (n) => `🔥 Best combo ${n}`,
     badgeWin: '🏆 You win!', badgeLose: '😢 So close', badgeRoundWin: '🎉 Round won!', badgeRoundLose: 'Win the next one',
     wordsTitle: 'Words played', noWords: 'No words were played',

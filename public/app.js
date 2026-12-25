@@ -451,7 +451,7 @@ function syncHumans() {
 function openSetup(mode, code = '', focus = true) {
   st.setupMode = mode;
   setupLabels();
-  $('f-name').value = store.get('name') || randomNick(); // never start with an empty nickname
+  $('f-name').value = (store.get('name') || randomNick()).slice(0, 12); // never empty, never longer than the game accepts
   $('f-code').value = code;
   $('f-code').readOnly = !!code;
   $('row-code').hidden = mode !== 'join';
@@ -498,8 +498,8 @@ $('setup-form').addEventListener('submit', async (e) => {
       const data = await loadLocalData(lang);
       st.mode = hot ? 'hotseat' : 'single';
       st.transport = createLocal(data, onMessage, { extra: names.slice(1), ai });
-      st.transport.send({ t: 'create', ...opts, maxPlayers: names.length + (ai ? 1 : 0) });
       $('setup-msg').textContent = '';
+      st.transport.send({ t: 'create', ...opts, maxPlayers: names.length + (ai ? 1 : 0) });
     } catch {
       $('setup-msg').textContent = t('dictFail');
     } finally {
