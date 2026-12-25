@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Portrait is preferred, not required: landscape-only devices (cars, TVs) keep the app. -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
