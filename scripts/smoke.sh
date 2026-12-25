@@ -23,11 +23,17 @@ done
 alive || fail "app died on start"
 adb exec-out screencap -p > smoke/1-home.png
 adb shell input tap $pos
-sleep 8
+t0=$(date +%s)
+started=''
+while [ $(( $(date +%s) - t0 )) -lt 90 ]; do
+  sleep 2
+  dump
+  if python3 scripts/find-node.py smoke/ui.xml 'Submit' '제출' > /dev/null; then started=1; break; fi
+done
+echo "solo game after $(( $(date +%s) - t0 ))s"
 alive || fail "app died in solo game"
-dump
 adb exec-out screencap -p > smoke/2-solo.png
-python3 scripts/find-node.py smoke/ui.xml 'Submit' '제출' > /dev/null || fail "solo game did not start"
+[ -n "$started" ] || fail "solo game did not start"
 adb shell input keyevent BACK
 sleep 1
 alive || fail "one back press closed a running game"
