@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -31,10 +31,17 @@
       <p class="tagline" data-i18n="tagline"></p>
       <div class="hero-keys" aria-hidden="true" id="hero-keys"></div>
       <div class="stack">
-        <button id="go-single" class="btn primary" type="button" data-i18n="single"></button>
+        <button id="go-single" class="btn primary big" type="button" data-i18n="single"></button>
         <button id="go-hotseat" class="btn" type="button" data-i18n="hotseat"></button>
-        <button id="go-create" class="btn" type="button" data-i18n="create"></button>
-        <button id="go-join" class="btn" type="button" data-i18n="join"></button>
+      </div>
+      <button id="go-single-opts" class="linkish" type="button" data-i18n="singleOpts"></button>
+      <div class="online">
+        <h2 data-i18n="onlineTitle"></h2>
+        <div class="row">
+          <button id="go-create" class="btn small" type="button" data-i18n="create"></button>
+          <button id="go-join" class="btn small" type="button" data-i18n="join"></button>
+        </div>
+        <p data-i18n="onlineNote"></p>
       </div>
       <div class="ad-slot" data-ad></div>
       <div class="support" id="support" hidden>

@@ -2,8 +2,9 @@ import { t, setLang, getLang } from './i18n.js';
 import { play, setMuted, isMuted, unlock } from './sfx.js';
 import { connect } from './net.js';
 import { createLocal } from './local.js';
-import { config } from './config.js';
+import { config, site, inApp } from './config.js';
 import { mountAds } from './ads.js';
+import { AppSR } from './speech.js';
 import { initBilling, buyAdFree, donateUrl } from './monetize.js';
 import { KO_LETTERS, EN_LETTERS, normalizeWord, initialOf } from '../shared/chars.js';
 
@@ -447,7 +448,7 @@ function syncHumans() {
   $('row-n3').hidden = n < 3;
   $('row-n4').hidden = n < 4;
 }
-function openSetup(mode, code = '') {
+function openSetup(mode, code = '', focus = true) {
   st.setupMode = mode;
   setupLabels();
   $('f-name').value = store.get('name') || randomNick(); // never start with an empty nickname
@@ -461,7 +462,7 @@ function openSetup(mode, code = '') {
   syncHumans();
   $('setup-msg').textContent = '';
   show('setup');
-  $('f-name').focus();
+  if (focus) $('f-name').focus();
 }
 
 $('setup-form').addEventListener('submit', async (e) => {
@@ -563,7 +564,7 @@ function syncLit() {
 }
 
 /* ---------- voice input (browser speech recognition) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || AppSR;
 let recognition = null;
 // What the speech engine heard becomes tappable candidates; nothing is submitted until one is tapped.
 let cands = [];
@@ -691,15 +692,15 @@ $('end-home').addEventListener('click', leaveRoom);
 $('end-share').addEventListener('click', async () => {
   const text = t('shareText', st.shareWho ?? '', st.allWords.filter((w) => !w.voided).length, st.bestCombo);
   try {
-    if (navigator.share) await navigator.share({ title: t('title'), text, url: location.origin });
-    else { await navigator.clipboard.writeText(`${text}\n${location.origin}`); toast(t('copied')); }
+    if (navigator.share) await navigator.share({ title: t('title'), text, url: site() });
+    else { await navigator.clipboard.writeText(`${text}\n${site()}`); toast(t('copied')); }
   } catch (e) {
     if (e?.name !== 'AbortError') toast(text); // sharing unavailable: show the text so it can be copied by hand
   }
 });
 
 /* ---------- lobby actions ---------- */
-const inviteUrl = () => `${location.origin}/?room=${st.code}`;
+const inviteUrl = () => `${site()}/?room=${st.code}`;
 $('lobby-start').addEventListener('click', () => st.transport.send({ t: 'start' }));
 $('lobby-leave').addEventListener('click', leaveRoom);
 $('btn-copy').addEventListener('click', async () => {
@@ -779,7 +780,9 @@ window.addEventListener('popstate', () => {
 });
 
 /* ---------- boot ---------- */
-$('go-single').addEventListener('click', () => { unlock(); openSetup('single'); });
+// Solo is the default game: one tap starts it with the saved nickname and the last used settings.
+$('go-single').addEventListener('click', () => { unlock(); openSetup('single', '', false); $('setup-form').requestSubmit(); });
+$('go-single-opts').addEventListener('click', () => { unlock(); openSetup('single'); });
 $('go-hotseat').addEventListener('click', () => { unlock(); openSetup('hotseat'); });
 $('f-humans').addEventListener('change', syncHumans);
 $('go-create').addEventListener('click', () => { unlock(); openSetup('create'); });
@@ -813,7 +816,12 @@ fitViewport();
 
 /* ---------- service worker ---------- */
 window.addEventListener('beforeinstallprompt', (e) => e.preventDefault()); // no "install the app" banner anywhere
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); // the game works without it
+if (!inApp && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); // the game works without it
+// The app's WebView has no share sheet of its own.
+if (inApp) {
+  if (window.AndroidApp && !navigator.share) navigator.share = async ({ text, url }) => window.AndroidApp.share([text, url].filter(Boolean).join('\n'));
+  if (!SR) $('btn-mic').hidden = true; // the phone keyboard's own voice typing still works
+}
 
 setLang(getLang());
 applyI18n();

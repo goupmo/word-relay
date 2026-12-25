@@ -1,3 +1,5 @@
+import { site } from './config.js';
+
 // Online transport. A connection that drops after it was open also drops the player from the room on the
 // server, so there is nothing to resume: onClose lets the app tell the player.
 // Before it was ever open (a sleeping free-tier server can take a while to wake) the connection is retried;
@@ -6,7 +8,7 @@ const MAX_TRIES = 4;
 const OPEN_TIMEOUT = 15000; // a hanging attempt is dropped and retried, so the screen never waits forever
 
 export function connect(onMessage, onClose, onStatus = () => {}) {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  const url = `${site().replace(/^http/, 'ws')}/ws`;
   const queue = [];
   let ws = null;
   let closedByUs = false;

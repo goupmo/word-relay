@@ -1,9 +1,9 @@
 // Makes the game installable and lets solo / pass-and-play start with no connection.
 // Network first, so a new deploy shows up at once; the cache is only the fallback when offline.
-const CACHE = 'wr-v4';
+const CACHE = 'wr-v5';
 const SLOW_MS = 4000; // a sleeping server: show the saved copy after this long instead of a blank screen
 const SHELL = [
-  '/', '/style.css', '/app.js', '/i18n.js', '/sfx.js', '/net.js', '/local.js', '/bot.js', '/ads.js', '/monetize.js', '/config.js',
+  '/', '/style.css', '/app.js', '/i18n.js', '/sfx.js', '/speech.js', '/net.js', '/local.js', '/bot.js', '/ads.js', '/monetize.js', '/config.js',
   '/shared/chars.js', '/shared/game.js', '/shared/rooms.js', '/data/categories.json', '/icon.svg', '/manifest.webmanifest',
 ];
 

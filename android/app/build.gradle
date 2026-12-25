@@ -1,0 +1,56 @@
+plugins { id 'com.android.application' }
+
+// The game is the web code of this repository, copied into the APK so it starts without any server.
+def webAssets = tasks.register('webAssets', Sync) {
+    into layout.buildDirectory.dir('web-assets')
+    from('../../public') { exclude '.well-known/**' }
+    from('../../shared') { into 'shared' }
+    from('../../data/categories.json') { into 'data' }
+}
+
+def keystore = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.uniquetreasure.wordrelay'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.uniquetreasure.wordrelay'
+        minSdk 24
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName '1.1.0'
+    }
+
+    signingConfigs {
+        upload {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('KEY_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore) signingConfig signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('web-assets').get().asFile] } }
+}
+
+tasks.named('preBuild') { dependsOn webAssets }
+
+dependencies {
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

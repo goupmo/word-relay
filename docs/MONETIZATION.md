@@ -22,7 +22,7 @@
    - `PLAY_SERVICE_ACCOUNT_JSON` = 키 파일 내용 전체
    - `PLAY_PACKAGE_NAME` = `com.uniquetreasure.wordrelay`
    - `PLAY_AD_FREE_SKU` = 2번의 상품 ID
-5. `android/twa-manifest.json` 의 `"features": {}` 를 `"features": { "playBilling": { "enabled": true } }` 로 바꾸고 안드로이드 빌드를 다시 돌려 새 버전을 올립니다. (`gh workflow run android.yml --repo goupmo/word-relay`)
+5. **주의:** 1.1.0부터 앱은 WebView 방식이라 Chrome 의 Digital Goods API 가 없습니다. 인앱 결제를 켜려면 먼저 안드로이드 쪽에 Play Billing 연동을 새로 구현해야 합니다.
 6. 라이선스 테스터 계정으로 구매·복원을 시험합니다.
 
 - 서버가 구매를 검증하고 **확인(acknowledge)** 합니다. 3일 안에 확인하지 않으면 Google 이 자동 환불해요.

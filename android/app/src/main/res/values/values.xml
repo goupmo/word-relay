@@ -1,0 +1,9 @@
+<resources>
+    <string name="launcher_name">단어 릴레이</string>
+    <color name="sky">#C9ECFF</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:statusBarColor">@color/sky</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
